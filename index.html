@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Büro</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f7f1ea">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="symbol-180.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:calc(env(safe-area-inset-top,0px) + 24px) 24px calc(env(safe-area-inset-bottom,0px) + 24px);background:#f7f1ea;color:#0a0a0a;font:17px/1.45 -apple-system,system-ui,sans-serif;text-align:center}
+main{width:100%;max-width:360px}
+img{display:block;width:128px;height:128px;margin:0 auto;border-radius:29px;box-shadow:0 14px 30px -14px #6b48254d}
+h1{margin:26px 0 8px;font-size:26px;line-height:1.2;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+p{margin:0 0 26px;color:#44454a;text-wrap:pretty;overflow-wrap:anywhere}
+button{display:block;width:100%;min-height:54px;margin:0 0 6px;padding:0 18px;border:0;border-radius:18px;background:#0a0a0a;color:#fffaf3;font:inherit;font-weight:600;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.55}
+#neben{background:none;color:#0a0a0a;font-weight:500}
+button:focus-visible{outline:0;box-shadow:0 0 0 4px #0a0a0a26}
+</style>
+</head>
+<body>
+<main aria-live="polite">
+<img src="symbol-512.png" alt="">
+<h1 id="titel" hidden></h1>
+<p id="text" hidden></p>
+<button id="haupt" type="button" hidden></button>
+<button id="neben" type="button" hidden></button>
+</main>
+<script>
+// Startseite einer privaten Web-App: schaltet Mitteilungen ein und öffnet dann die App.
+// Welche App das ist, steht nur hinter # in der Adresse auf dem Gerät, nie in dieser Datei.
+const OEFFENTLICH="BIFriUzIM41-4HrUsn62u137HUBH1nPx3xAWVxRF1VMuEJsmmmFsvA2a2t6sihuO7JYLBv9Gg_XzfrSPDIk4lKU";
+const id=(/^#([A-Za-z0-9]{8,64})$/.exec(location.hash)||[])[1];
+const $=s=>document.getElementById(s);
+const warte=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms))]);          // undefined heißt: zu langsam
+const insBuero=()=>location.replace("https://claude.ai/artifact/"+id);
+const knopf=(k,wort,tun)=>{k.hidden=!wort;k.disabled=false;k.textContent=wort||"";k.onclick=tun||null};
+function zeig(titel,text,haupt,tun,neben,nebenTun){
+  $("titel").textContent=titel;$("text").textContent=text;$("titel").hidden=$("text").hidden=false;
+  knopf($("haupt"),haupt,tun);knopf($("neben"),neben,nebenTun);
+}
+const zeigEin=()=>zeig("Dein Büro kann sich melden","Schalte die Mitteilungen ein, dann bekommst du Bescheid, sobald etwas auf dich wartet.","Mitteilungen einschalten",einschalten,"Ohne Mitteilungen öffnen",insBuero);
+function zeigAus(){
+  localStorage.setItem("hinweis","1");
+  zeig("Die Mitteilungen sind aus","Du kannst sie später in den Einstellungen deines iPhones unter „Mitteilungen“ und „Büro“ einschalten.","Büro öffnen",insBuero);
+}
+function zeigCode(abo){
+  const code="BUERO"+btoa(JSON.stringify(abo)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  zeig("Jetzt fehlt nur noch der Code","Kopiere ihn und füge ihn im Chat mit Claude ein. Danach bekommst du eine Probe.","Code kopieren",async()=>{
+    try{await navigator.clipboard.writeText(code);$("haupt").textContent="Code ist kopiert"}
+    catch(e){$("text").textContent=code}                                         // dann von Hand markieren
+    localStorage.setItem("fertig",abo.endpoint);knopf($("neben"),"Büro öffnen",insBuero);
+  });
+}
+async function einschalten(){
+  if(await Notification.requestPermission()!=="granted")return zeigAus();
+  $("haupt").disabled=true;$("haupt").textContent="Einen Moment …";
+  try{
+    const r=await navigator.serviceWorker.ready;
+    const abo=await warte(r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:OEFFENTLICH}),20000);
+    if(!abo)throw new Error("keine Antwort");
+    zeigCode(abo);
+  }catch(e){
+    zeig("Das hat noch nicht geklappt","Apple hat die Anmeldung nicht angenommen ("+e.message+"). Das Büro kannst du trotzdem öffnen.","Noch einmal versuchen",einschalten,"Büro öffnen",insBuero);
+  }
+}
+async function start(){
+  if(!id||!navigator.standalone)return zeig("Private App","Diese Seite gehört zu einer privaten App. Hier gibt es sonst nichts zu sehen.");
+  if(!("Notification" in window&&"PushManager" in window&&"serviceWorker" in navigator))return insBuero();
+  navigator.serviceWorker.register("sw.js");
+  if(Notification.permission==="denied")return localStorage.getItem("hinweis")?insBuero():zeigAus();
+  if(Notification.permission==="granted"){
+    const abo=await warte(navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()),1500),fertig=localStorage.getItem("fertig");
+    if(abo?fertig===abo.endpoint:abo===undefined&&fertig)return insBuero();
+    if(abo)return zeigCode(abo);
+  }
+  zeigEin();
+}
+start();
+</script>
+</body>
+</html>
