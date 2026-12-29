@@ -76,7 +76,8 @@ async function start(){
   if(!id||!navigator.standalone)return zeig("Private App","Diese Seite gehört zu einer privaten App. Hier gibt es sonst nichts zu sehen.");
   if(!("Notification" in window&&"PushManager" in window&&"serviceWorker" in navigator))return insBuero();
   navigator.serviceWorker.register("sw.js");
-  if(Notification.permission==="denied")return localStorage.getItem("hinweis")?insBuero():zeigAus();
+  if(Notification.permission!=="granted"&&localStorage.getItem("hinweis"))return insBuero();       // einmal abgelehnt: nicht wieder fragen
+  if(Notification.permission==="denied")return zeigAus();
   if(Notification.permission==="granted"){
     const abo=await warte(navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()),1500),fertig=localStorage.getItem("fertig");
     if(abo?fertig===abo.endpoint:abo===undefined&&fertig)return insBuero();
