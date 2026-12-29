@@ -37,7 +37,8 @@ const OEFFENTLICH="BIFriUzIM41-4HrUsn62u137HUBH1nPx3xAWVxRF1VMuEJsmmmFsvA2a2t6si
 const id=(/^#([A-Za-z0-9]{8,64})$/.exec(location.hash)||[])[1];
 const $=s=>document.getElementById(s);
 const pause=ms=>new Promise(r=>setTimeout(r,ms)),warte=(p,ms)=>Promise.race([p,pause(ms)]);          // undefined heißt: zu langsam
-const insBuero=()=>location.replace("https://claude.ai/artifact/"+id);
+// Mit diesem Zusatz gibt das iPhone die Adresse nie an die Claude-App ab, auch nicht nach einem Tipp.
+const insBuero=()=>location.replace("https://claude.ai/artifact/"+id+"#no_universal_links");
 const knopf=(k,wort,tun)=>{k.hidden=!wort;k.disabled=false;k.textContent=wort||"";k.onclick=tun||null};
 function zeig(titel,text,haupt,tun,neben,nebenTun){
   $("titel").textContent=titel;$("text").textContent=text;$("titel").hidden=$("text").hidden=false;
