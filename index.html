@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="symbol-180.png">
 <style>
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:calc(env(safe-area-inset-top,0px) + 24px) 24px calc(env(safe-area-inset-bottom,0px) + 24px);background:#f7f1ea;color:#0a0a0a;font:17px/1.45 -apple-system,system-ui,sans-serif;text-align:center}
 main{width:100%;max-width:360px}
 img{display:block;width:128px;height:128px;margin:0 auto;border-radius:29px;box-shadow:0 14px 30px -14px #6b48254d}
@@ -35,7 +36,7 @@ button:focus-visible{outline:0;box-shadow:0 0 0 4px #0a0a0a26}
 const OEFFENTLICH="BIFriUzIM41-4HrUsn62u137HUBH1nPx3xAWVxRF1VMuEJsmmmFsvA2a2t6sihuO7JYLBv9Gg_XzfrSPDIk4lKU";
 const id=(/^#([A-Za-z0-9]{8,64})$/.exec(location.hash)||[])[1];
 const $=s=>document.getElementById(s);
-const warte=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms))]);          // undefined heißt: zu langsam
+const pause=ms=>new Promise(r=>setTimeout(r,ms)),warte=(p,ms)=>Promise.race([p,pause(ms)]);          // undefined heißt: zu langsam
 const insBuero=()=>location.replace("https://claude.ai/artifact/"+id);
 const knopf=(k,wort,tun)=>{k.hidden=!wort;k.disabled=false;k.textContent=wort||"";k.onclick=tun||null};
 function zeig(titel,text,haupt,tun,neben,nebenTun){
@@ -56,8 +57,12 @@ function zeigCode(abo){
   });
 }
 async function einschalten(){
-  if(await Notification.requestPermission()!=="granted")return zeigAus();
   $("haupt").disabled=true;$("haupt").textContent="Einen Moment …";
+  // Direkt nach dem Installieren zeigt das iPhone die Frage manchmal noch nicht und meldet „default“.
+  let ja=await Notification.requestPermission();
+  if(ja==="default"){await pause(1200);ja=await Notification.requestPermission()}
+  if(ja==="default")return zeig("Bitte noch einmal tippen","Dein iPhone war noch nicht so weit.","Mitteilungen einschalten",einschalten,"Ohne Mitteilungen öffnen",insBuero);
+  if(ja!=="granted")return zeigAus();
   try{
     const r=await navigator.serviceWorker.ready;
     const abo=await warte(r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:OEFFENTLICH}),20000);
